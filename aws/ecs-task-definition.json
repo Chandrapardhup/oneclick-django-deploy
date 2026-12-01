@@ -1,0 +1,49 @@
+{
+  "family": "oneclick-django-deploy",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::<AWS_ACCOUNT_ID>:role/ecsTaskExecutionRole",
+  "taskRoleArn": "arn:aws:iam::<AWS_ACCOUNT_ID>:role/oneclickDjangoTaskRole",
+  "containerDefinitions": [
+    {
+      "name": "django-web",
+      "image": "<AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/oneclick-django-deploy:latest",
+      "essential": true,
+      "portMappings": [
+        { "containerPort": 8006, "protocol": "tcp" }
+      ],
+      "environment": [
+        { "name": "DJANGO_ENV", "value": "production" },
+        { "name": "DEBUG", "value": "False" },
+        { "name": "PORT", "value": "8006" },
+        { "name": "ALLOWED_HOSTS", "value": "api.example.com" },
+        { "name": "CSRF_TRUSTED_ORIGINS", "value": "https://api.example.com" },
+        { "name": "DB_PORT", "value": "5432" }
+      ],
+      "secrets": [
+        { "name": "SECRET_KEY", "valueFrom": "arn:aws:secretsmanager:<AWS_REGION>:<AWS_ACCOUNT_ID>:secret:oneclick-django/prod:SECRET_KEY::" },
+        { "name": "DB_HOST", "valueFrom": "arn:aws:secretsmanager:<AWS_REGION>:<AWS_ACCOUNT_ID>:secret:oneclick-django/prod:DB_HOST::" },
+        { "name": "DB_NAME", "valueFrom": "arn:aws:secretsmanager:<AWS_REGION>:<AWS_ACCOUNT_ID>:secret:oneclick-django/prod:DB_NAME::" },
+        { "name": "DB_USER", "valueFrom": "arn:aws:secretsmanager:<AWS_REGION>:<AWS_ACCOUNT_ID>:secret:oneclick-django/prod:DB_USER::" },
+        { "name": "DB_PASSWORD", "valueFrom": "arn:aws:secretsmanager:<AWS_REGION>:<AWS_ACCOUNT_ID>:secret:oneclick-django/prod:DB_PASSWORD::" }
+      ],
+      "healthCheck": {
+        "command": ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8006/health/')\" || exit 1"],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 20
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/oneclick-django-deploy",
+          "awslogs-region": "<AWS_REGION>",
+          "awslogs-stream-prefix": "ecs"
+        }
+      }
+    }
+  ]
+}

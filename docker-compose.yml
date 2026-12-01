@@ -1,23 +1,49 @@
 services:
   db:
-    image: postgres:15
+    image: postgres:15-alpine
     container_name: postgres_db
-    restart: always
+    restart: unless-stopped
     environment:
-      POSTGRES_DB: postgres
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: headache
-    ports:
-      - "5433:5432"
+      POSTGRES_DB: ${DB_NAME:-oneclick_django}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - django_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-oneclick_django}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   web:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
     container_name: django_app
-    restart: always
-    command: /entrypoint.sh
+    restart: unless-stopped
     ports:
-      - "8006:8006"
+      - "${PORT:-8006}:8006"
     env_file:
       - .env
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    networks:
+      - django_internal
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8006/health/')"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+networks:
+  django_internal:
+    driver: bridge
+
+volumes:
+  postgres_data:
+    driver: local
